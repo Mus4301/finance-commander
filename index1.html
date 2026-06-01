@@ -1,0 +1,186 @@
+
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Finance Commander Pro</title>
+<meta name="theme-color" content="#111827">
+<style>
+:root{
+--bg:#0f172a;--card:#1e293b;--accent:#4ade80;--text:#e2e8f0;
+}
+body{margin:0;background:var(--bg);color:var(--text);font-family:Arial}
+header{padding:16px;background:#111827;position:sticky;top:0}
+.container{max-width:1400px;margin:auto;padding:15px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:12px}
+.card{background:var(--card);padding:15px;border-radius:12px}
+input,select,button{width:100%;padding:10px;margin:4px 0;border-radius:8px;border:none}
+button{background:var(--accent);font-weight:bold}
+table{width:100%;border-collapse:collapse}
+td,th{padding:8px;border-bottom:1px solid #334155}
+</style>
+</head>
+<body>
+<header><h2>💰 Finance Commander Pro</h2></header>
+
+<div class="container">
+
+<div class="grid">
+<div class="card"><h3>Total Geral</h3><h2 id="total">R$0</h2></div>
+<div class="card"><h3>Pendente</h3><h2 id="pend">R$0</h2></div>
+<div class="card"><h3>Concluído</h3><h2 id="conc">R$0</h2></div>
+</div>
+
+<div class="card">
+<h3>Registrar Gasto</h3>
+<input id="desc" placeholder="Descrição">
+<input id="valor" type="number" step="0.01" placeholder="Valor">
+<select id="categoria">
+<option>Alimentação</option>
+<option>Transporte</option>
+<option>Saúde</option>
+<option>Lazer</option>
+<option>Contas</option>
+<option>Utilidades</option>
+<option>Moradia</option>
+<option>Educação</option>
+</select>
+<select id="status">
+<option>Concluído</option>
+<option>Pendente</option>
+</select>
+<input id="parcelas" type="number" placeholder="Parcelas">
+<button onclick="addExpense()">Salvar</button>
+</div>
+
+<div class="card">
+<h3>Formas de Pagamento</h3>
+<input id="payName" placeholder="Nome">
+<input id="payLimit" placeholder="Saldo/Limite">
+<button onclick="addPayment()">Adicionar</button>
+<div id="payList"></div>
+</div>
+
+<div class="card">
+<h3>Gastos</h3>
+<table>
+<thead>
+<tr><th>Código</th><th>Descrição</th><th>Valor</th><th>Categoria</th><th>Status</th><th>Ações</th></tr>
+</thead>
+<tbody id="list"></tbody>
+</table>
+</div>
+
+<div class="card">
+<h3>Lixeira</h3>
+<button onclick="restoreAll()">Restaurar Todos</button>
+<button onclick="trashClear()">Limpar Lixeira</button>
+<div id="trash"></div>
+</div>
+
+</div>
+
+<script>
+let expenses=JSON.parse(localStorage.getItem("fc_expenses")||"[]");
+let trash=JSON.parse(localStorage.getItem("fc_trash")||"[]");
+let payments=JSON.parse(localStorage.getItem("fc_payments")||"[]");
+
+function code(n=4){
+const c="ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
+let r="";
+for(let i=0;i<n;i++)r+=c[Math.floor(Math.random()*c.length)];
+return r;
+}
+
+function save(){
+localStorage.setItem("fc_expenses",JSON.stringify(expenses));
+localStorage.setItem("fc_trash",JSON.stringify(trash));
+localStorage.setItem("fc_payments",JSON.stringify(payments));
+render();
+}
+
+function addExpense(){
+expenses.push({
+code:code(),
+desc:desc.value,
+value:Number(valor.value||0),
+category:categoria.value,
+status:status.value,
+installments:Number(parcelas.value||1),
+date:new Date().toLocaleDateString("pt-BR")
+});
+save();
+}
+
+function addPayment(){
+payments.push({
+code:code(5),
+name:payName.value,
+limit:Number(payLimit.value||0)
+});
+save();
+}
+
+function removeExpense(id){
+const e=expenses.find(x=>x.code===id);
+if(!e)return;
+trash.push(e);
+expenses=expenses.filter(x=>x.code!==id);
+save();
+}
+
+function restore(id){
+const e=trash.find(x=>x.code===id);
+if(!e)return;
+expenses.push(e);
+trash=trash.filter(x=>x.code!==id);
+save();
+}
+
+function restoreAll(){
+expenses.push(...trash);
+trash=[];
+save();
+}
+
+function trashClear(){
+trash=[];
+save();
+}
+
+function render(){
+let total=0,pend=0,conc=0;
+
+document.getElementById("list").innerHTML=expenses.map(e=>{
+total+=e.value;
+if(e.status==="Pendente") pend+=e.value; else conc+=e.value;
+
+return `<tr>
+<td>${e.code}</td>
+<td>${e.desc}</td>
+<td>R$ ${e.value.toFixed(2)}</td>
+<td>${e.category}</td>
+<td>${e.status}</td>
+<td><button onclick="removeExpense('${e.code}')">Excluir</button></td>
+</tr>`;
+}).join("");
+
+document.getElementById("trash").innerHTML=trash.map(e=>
+`<div>${e.code} - ${e.desc}
+<button onclick="restore('${e.code}')">Restaurar</button>
+</div>`).join("");
+
+document.getElementById("payList").innerHTML=payments.map(p=>
+`<div>${p.code} | ${p.name} | R$ ${p.limit.toFixed(2)}</div>`).join("");
+
+total.innerText="R$ "+total.toFixed?.(2);
+document.getElementById("total").innerText="R$ "+total.toFixed(2);
+document.getElementById("pend").innerText="R$ "+pend.toFixed(2);
+document.getElementById("conc").innerText="R$ "+conc.toFixed(2);
+}
+
+render();
+</script>
+</body>
+</html>
